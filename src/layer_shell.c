@@ -191,7 +191,7 @@ static void arrange_layer(struct wlr_output *output,
 		struct wlr_box old_geo = roots_surface->geo;
 		roots_surface->geo = box;
 		if (layer->mapped) {
-			apply_exclusive(usable_area, state->anchor, state->exclusive_zone,
+			apply_exclusive(usable_area, roots_surface->exclusive_zone_anchor_override ?: state->anchor, state->exclusive_zone,
 					state->margin.top, state->margin.right,
 					state->margin.bottom, state->margin.left);
 		}
