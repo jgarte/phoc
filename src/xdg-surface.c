@@ -10,11 +10,13 @@
 
 #include "phoc-config.h"
 
+#include "animatable.h"
 #include "cursor.h"
+#include "output.h"
 #include "server.h"
 #include "view-private.h"
-#include "xdg-surface.h"
 #include "xdg-surface-private.h"
+#include "xdg-surface.h"
 
 #include <wlr/types/wlr_xdg_decoration_v1.h>
 #include <wlr/types/wlr_xdg_shell.h>
@@ -28,7 +30,6 @@ enum {
   PROP_WLR_XDG_SURFACE,
   PROP_LAST_PROP
 };
-
 static GParamSpec *props[PROP_LAST_PROP];
 
 /**
@@ -64,7 +65,41 @@ typedef struct _PhocXdgSurface {
   PhocXdgToplevelDecoration *decoration;
 } PhocXdgSurface;
 
-G_DEFINE_TYPE (PhocXdgSurface, phoc_xdg_surface, PHOC_TYPE_VIEW)
+static void phoc_animatable_interface_init (PhocAnimatableInterface *iface);
+
+G_DEFINE_TYPE_WITH_CODE (PhocXdgSurface, phoc_xdg_surface, PHOC_TYPE_VIEW,
+                         G_IMPLEMENT_INTERFACE (PHOC_TYPE_ANIMATABLE,
+                                                phoc_animatable_interface_init))
+
+static guint
+phoc_xdg_surface_add_frame_callback (PhocAnimatable    *iface,
+                                       PhocFrameCallback  callback,
+                                       gpointer           user_data,
+                                       GDestroyNotify     notify)
+{
+  PhocXdgSurface *self = PHOC_XDG_SURFACE (iface);
+  PhocView *view = PHOC_VIEW (self);
+  PhocOutput *output = phoc_view_get_output (view);
+
+  g_return_val_if_fail (PHOC_IS_OUTPUT (output), 0);
+
+  /* TODO: need to track output changes */
+  return phoc_output_add_frame_callback (output, iface, callback, user_data, notify);
+}
+
+
+static void
+phoc_xdg_surface_remove_frame_callback (PhocAnimatable *iface, guint id)
+{
+  PhocXdgSurface *self = PHOC_XDG_SURFACE (iface);
+  PhocView *view = PHOC_VIEW (self);
+  PhocOutput *output = phoc_view_get_output (view);
+
+  g_return_if_fail (PHOC_IS_OUTPUT (output));
+
+  phoc_output_remove_frame_callback (output, id);
+}
+
 
 static void
 phoc_xdg_surface_set_property (GObject      *object,
@@ -606,6 +641,14 @@ phoc_xdg_surface_finalize (GObject *object)
   self->xdg_surface->data = NULL;
 
   G_OBJECT_CLASS (phoc_xdg_surface_parent_class)->finalize (object);
+}
+
+
+static void
+phoc_animatable_interface_init (PhocAnimatableInterface *iface)
+{
+  iface->add_frame_callback = phoc_xdg_surface_add_frame_callback;
+  iface->remove_frame_callback = phoc_xdg_surface_remove_frame_callback;
 }
 
 
