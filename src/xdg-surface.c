@@ -13,7 +13,9 @@
 #include "animatable.h"
 #include "cursor.h"
 #include "output.h"
+#include "phoc-animation.h"
 #include "server.h"
+#include "utils.h"
 #include "view-private.h"
 #include "xdg-surface-private.h"
 #include "xdg-surface.h"
@@ -63,6 +65,15 @@ typedef struct _PhocXdgSurface {
   uint32_t pending_move_resize_configure_serial;
 
   PhocXdgToplevelDecoration *decoration;
+
+  struct {
+    int      anim_id;
+    float    anim_t;
+    gint     start_x, start_y;
+    gint     end_x, end_y;
+  } anim;
+
+
 } PhocXdgSurface;
 
 static void phoc_animatable_interface_init (PhocAnimatableInterface *iface);
@@ -153,6 +164,65 @@ apply_size_constraints (struct wlr_xdg_surface *wlr_xdg_surface,
   }
 }
 
+
+#define ANIM_DURATION 500 /* ms */
+
+static gboolean
+on_frame_callback (PhocAnimatable *animatable, guint64 last_frame, gpointer user_data)
+{
+  PhocXdgSurface *self = PHOC_XDG_SURFACE (animatable);
+  PhocView *view = PHOC_VIEW (self);
+  float x, y;
+
+  gint64 now = g_get_monotonic_time ();
+
+  if (ABS (view->box.x - self->anim.start_x) >= ABS (self->anim.end_x - self->anim.start_x) &&
+      ABS (view->box.y - self->anim.start_y) >= ABS (self->anim.end_y - self->anim.start_y)) {
+    self->anim.anim_id = 0;
+    return G_SOURCE_REMOVE;
+  }
+
+  self->anim.anim_t += ((float)(now - last_frame)) / (1000.0 * ANIM_DURATION);
+
+  if (self->anim.anim_t > 1.0)
+    self->anim.anim_t = 1.0;
+
+  float dx = self->anim.end_x - self->anim.start_x;
+  float dy = self->anim.end_y - self->anim.start_y;
+  x = self->anim.start_x + dx * phoc_easing_ease (PHOC_EASING_EASE_OUT_CUBIC, self->anim.anim_t);
+  y = self->anim.start_y + dy * phoc_easing_ease (PHOC_EASING_EASE_OUT_CUBIC, self->anim.anim_t);
+  view_update_position (view, x, y);
+
+  return G_SOURCE_CONTINUE;
+}
+
+
+static void
+move (PhocView *view, double x, double y)
+{
+  PhocXdgSurface *self = PHOC_XDG_SURFACE (view);
+
+  if (self->anim.anim_id) {
+    /* FIXME: need to cancel the ongoing animation */
+    return;
+  }
+
+  if (view->box.x == x && view->box.y == y)
+    return;
+
+  self->anim.start_x = view->box.x;
+  self->anim.start_y = view->box.y;
+  self->anim.end_x = x;
+  self->anim.end_y = y;
+  self->anim.anim_t = 0.0;
+
+  self->anim.anim_id = phoc_animatable_add_frame_callback (PHOC_ANIMATABLE (self),
+                                                           on_frame_callback,
+                                                           NULL,
+                                                           NULL);
+}
+
+
 static void
 resize (PhocView *view, uint32_t width, uint32_t height)
 {
@@ -172,6 +242,7 @@ resize (PhocView *view, uint32_t width, uint32_t height)
 
   view_send_frame_done_if_not_visible (view);
 }
+
 
 static void
 move_resize (PhocView *view, double x, double y, uint32_t width, uint32_t height)
@@ -663,6 +734,7 @@ phoc_xdg_surface_class_init (PhocXdgSurfaceClass *klass)
   object_class->set_property = phoc_xdg_surface_set_property;
 
   view_class->resize = resize;
+  view_class->move = move;
   view_class->move_resize = move_resize;
   view_class->want_auto_maximize = want_auto_maximize;
   view_class->want_scaling = want_scaling;
