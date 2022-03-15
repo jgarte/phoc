@@ -53,7 +53,41 @@ typedef struct _PhocXWaylandSurface {
   struct wl_listener surface_commit;
 } PhocXWaylandSurface;
 
-G_DEFINE_TYPE (PhocXWaylandSurface, phoc_xwayland_surface, PHOC_TYPE_VIEW)
+static void phoc_animatable_interface_init (PhocAnimatableInterface *iface);
+
+G_DEFINE_TYPE_WITH_CODE (PhocXWaylandSurface, phoc_xwayland_surface, PHOC_TYPE_VIEW,
+                         G_IMPLEMENT_INTERFACE (PHOC_TYPE_ANIMATABLE,
+                                                phoc_animatable_interface_init))
+
+static guint
+phoc_xwayland_surface_add_frame_callback (PhocAnimatable    *iface,
+                                       PhocFrameCallback  callback,
+                                       gpointer           user_data,
+                                       GDestroyNotify     notify)
+{
+  PhocXWaylandSurface *self = PHOC_XWAYLAND_SURFACE (iface);
+  PhocView *view = PHOC_VIEW (self);
+  PhocOutput *output = phoc_view_get_output (view);
+
+  g_return_val_if_fail (PHOC_IS_OUTPUT (output), 0);
+
+  /* TODO: need to track output changes */
+  return phoc_output_add_frame_callback (output, iface, callback, user_data, notify);
+}
+
+
+static void
+phoc_xwayland_surface_remove_frame_callback (PhocAnimatable *iface, guint id)
+{
+  PhocXWaylandSurface *self = PHOC_XWAYLAND_SURFACE (iface);
+  PhocView *view = PHOC_VIEW (self);
+  PhocOutput *output = phoc_view_get_output (view);
+
+  g_return_if_fail (PHOC_IS_OUTPUT (output));
+
+  phoc_output_remove_frame_callback (output, id);
+}
+
 
 static bool
 is_moveable (PhocView *view)
@@ -585,6 +619,14 @@ phoc_xwayland_surface_finalize (GObject *object)
   self->xwayland_surface->data = NULL;
 
   G_OBJECT_CLASS (phoc_xwayland_surface_parent_class)->finalize (object);
+}
+
+
+static void
+phoc_animatable_interface_init (PhocAnimatableInterface *iface)
+{
+  iface->add_frame_callback = phoc_xwayland_surface_add_frame_callback;
+  iface->remove_frame_callback = phoc_xwayland_surface_remove_frame_callback;
 }
 
 
