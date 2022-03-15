@@ -12,7 +12,11 @@
 #include "cursor.h"
 #include "seat.h"
 #include "server.h"
+#include "phoc-animation.h"
 #include "view-private.h"
+#include "utils.h"
+#include "view.h"
+
 #include "xwayland-surface.h"
 
 #include <wlr/xwayland.h>
@@ -51,6 +55,13 @@ typedef struct _PhocXWaylandSurface {
   struct wl_listener set_startup_id;
 
   struct wl_listener surface_commit;
+
+  struct {
+    int      anim_id;
+    float    anim_t;
+    gint     start_x, start_y;
+    gint     end_x, end_y;
+  } anim;  
 } PhocXWaylandSurface;
 
 static void phoc_animatable_interface_init (PhocAnimatableInterface *iface);
@@ -122,22 +133,6 @@ set_active (PhocView *view, bool active)
 }
 
 static void
-move (PhocView *view, double x, double y)
-{
-  struct wlr_xwayland_surface *xwayland_surface;
-
-  g_assert (PHOC_IS_XWAYLAND_SURFACE (view));
-  xwayland_surface = PHOC_XWAYLAND_SURFACE (view)->xwayland_surface;
-
-  if (!is_moveable (view))
-    return;
-
-  view_update_position(view, x, y);
-  wlr_xwayland_surface_configure(xwayland_surface, x, y,
-                                 xwayland_surface->width, xwayland_surface->height);
-}
-
-static void
 apply_size_constraints (PhocView                    *view,
                         struct wlr_xwayland_surface *xwayland_surface,
                         uint32_t                     width,
@@ -167,6 +162,63 @@ apply_size_constraints (PhocView                    *view,
     }
   }
 }
+  
+#define ANIM_DURATION 500 /* ms */
+
+static gboolean
+on_frame_callback (PhocAnimatable *animatable, guint64 last_frame, gpointer user_data)
+{
+  PhocXWaylandSurface *self = PHOC_XWAYLAND_SURFACE (animatable);
+  PhocView *view = PHOC_VIEW (self);
+  float x, y;
+
+  gint64 now = g_get_monotonic_time ();
+
+  if (ABS (view->box.x - self->anim.start_x) >= ABS (self->anim.end_x - self->anim.start_x) &&
+      ABS (view->box.y - self->anim.start_y) >= ABS (self->anim.end_y - self->anim.start_y)) {
+    self->anim.anim_id = 0;
+    return G_SOURCE_REMOVE;
+  }
+
+  self->anim.anim_t += ((float)(now - last_frame)) / (1000.0 * ANIM_DURATION);
+
+  if (self->anim.anim_t > 1.0)
+    self->anim.anim_t = 1.0;
+
+  float dx = self->anim.end_x - self->anim.start_x;
+  float dy = self->anim.end_y - self->anim.start_y;
+  x = self->anim.start_x + dx * phoc_easing_ease (PHOC_EASING_EASE_OUT_CUBIC, self->anim.anim_t);
+  y = self->anim.start_y + dy * phoc_easing_ease (PHOC_EASING_EASE_OUT_CUBIC, self->anim.anim_t);
+  view_update_position (view, x, y);
+
+  wlr_xwayland_surface_configure (self->xwayland_surface, x, y,
+                                  self->xwayland_surface->width,
+                                  self->xwayland_surface->height);
+
+  return G_SOURCE_CONTINUE;
+}
+
+
+static void
+move (PhocView *view, double x, double y)
+{
+  PhocXWaylandSurface *self = PHOC_XWAYLAND_SURFACE (view);
+
+  if (!is_moveable (view))
+    return;
+
+  self->anim.start_x = view->box.x;
+  self->anim.start_y = view->box.y;
+  self->anim.end_x = x;
+  self->anim.end_y = y;
+  self->anim.anim_t = 0.0;
+
+  self->anim.anim_id = phoc_animatable_add_frame_callback (PHOC_ANIMATABLE (self),
+                                                           on_frame_callback,
+                                                           NULL,
+                                                           NULL);
+}
+
 
 static void
 resize (PhocView *view, uint32_t width, uint32_t height)
