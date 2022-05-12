@@ -41,6 +41,7 @@ struct _PhocLayerSurface {
 
     struct wlr_box geo;
     enum zwlr_layer_shell_v1_layer layer;
+    enum zwlr_layer_surface_v1_anchor exclusive_zone_anchor_override;
 };
 
 PhocLayerSurface *phoc_layer_surface_new (void);

@@ -32,32 +32,33 @@ static void apply_exclusive(struct wlr_box *usable_area,
 		return;
 	}
 	struct {
-		uint32_t anchors;
+		uint32_t anchor;
+		uint32_t adjacent;
 		int *positive_axis;
 		int *negative_axis;
 		int margin;
 	} edges[] = {
 		{
-			.anchors =
-				ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+			.anchor = ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP,
+			.adjacent =
 				ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT |
-				ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP,
+				ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT,
 			.positive_axis = &usable_area->y,
 			.negative_axis = &usable_area->height,
 			.margin = margin_top,
 		},
 		{
-			.anchors =
-				ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+			.anchor = ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM,
+			.adjacent =
 				ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT |
-				ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM,
+				ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT,
 			.positive_axis = NULL,
 			.negative_axis = &usable_area->height,
 			.margin = margin_bottom,
 		},
 		{
-			.anchors =
-				ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+			.anchor = ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT,
+			.adjacent =
 				ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
 				ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM,
 			.positive_axis = &usable_area->x,
@@ -65,8 +66,8 @@ static void apply_exclusive(struct wlr_box *usable_area,
 			.margin = margin_left,
 		},
 		{
-			.anchors =
-				ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT |
+			.anchor = ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT,
+			.adjacent =
 				ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
 				ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM,
 			.positive_axis = NULL,
@@ -74,14 +75,15 @@ static void apply_exclusive(struct wlr_box *usable_area,
 			.margin = margin_right,
 		},
 	};
-	for (size_t i = 0; i < sizeof(edges) / sizeof(edges[0]); ++i) {
-		if ((anchor & edges[i].anchors) == edges[i].anchors && exclusive + edges[i].margin > 0) {
+	for (size_t i = 0; i < G_N_ELEMENTS (edges); ++i) {
+		if ((anchor == edges[i].anchor || anchor == (edges[i].anchor | edges[i].adjacent)) && exclusive + edges[i].margin > 0) {
 			if (edges[i].positive_axis) {
 				*edges[i].positive_axis += exclusive + edges[i].margin;
 			}
 			if (edges[i].negative_axis) {
 				*edges[i].negative_axis -= exclusive + edges[i].margin;
 			}
+			break;
 		}
 	}
 }
@@ -191,7 +193,7 @@ static void arrange_layer(struct wlr_output *output,
 		struct wlr_box old_geo = roots_surface->geo;
 		roots_surface->geo = box;
 		if (layer->mapped) {
-			apply_exclusive(usable_area, state->anchor, state->exclusive_zone,
+			apply_exclusive(usable_area, roots_surface->exclusive_zone_anchor_override ?: state->anchor, state->exclusive_zone,
 					state->margin.top, state->margin.right,
 					state->margin.bottom, state->margin.left);
 		}

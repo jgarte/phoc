@@ -21,6 +21,7 @@
 #include <wlr/types/wlr_matrix.h>
 #include <phosh-private-protocol.h>
 #include <wlr-screencopy-unstable-v1-protocol.h>
+#include "layers.h"
 #include "server.h"
 #include "desktop.h"
 #include "render.h"
@@ -87,7 +88,7 @@ static PhocPhoshPrivateKeyboardEventData *phoc_phosh_private_keyboard_event_from
 static PhocPhoshPrivateScreencopyFrame *phoc_phosh_private_screencopy_frame_from_resource(struct wl_resource *resource);
 static PhocPhoshPrivateStartupTracker *phoc_phosh_private_startup_tracker_from_resource(struct wl_resource *resource);
 
-#define PHOSH_PRIVATE_VERSION 6
+#define PHOSH_PRIVATE_VERSION 7
 
 
 static void
@@ -644,6 +645,28 @@ handle_set_shell_state (struct wl_client               *client,
 
 
 static void
+set_exclusive_zone_anchor (struct wl_client                  *client,
+                           struct wl_resource                *phosh_private_resource,
+                           struct wl_resource                *layer_surface_resource,
+                           enum zwlr_layer_surface_v1_anchor  anchor)
+{
+  struct wlr_layer_surface_v1 *layer_surface = wl_resource_get_user_data (layer_surface_resource);
+  PhocLayerSurface *layer;
+  g_return_if_fail (layer_surface);
+  layer = layer_surface->data;
+  g_return_if_fail (layer);
+  g_debug ("Overriding exclusive zone anchors for layer surface %p: %d", layer, anchor);
+  layer->exclusive_zone_anchor_override = anchor;
+  struct wlr_output *wlr_output = layer_surface->output;
+  if (wlr_output != NULL) {
+    PhocOutput *output = wlr_output->data;
+    g_assert (PHOC_IS_OUTPUT (output));
+    arrange_layers (output);
+  }
+}
+
+
+static void
 phosh_handle_resource_destroy (struct wl_resource *resource)
 {
   PhocPhoshPrivate *phosh = wl_resource_get_user_data (resource);
@@ -666,6 +689,7 @@ static const struct phosh_private_interface phosh_private_impl = {
   handle_get_keyboard_event,   /* interface */
   handle_get_startup_tracker,  /* interface */
   handle_set_shell_state,
+  set_exclusive_zone_anchor,
 };
 
 
