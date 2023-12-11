@@ -1,0 +1,39 @@
+From c55c85f1c77b30b5c3de7238b65c08f3e3a69cc7 Mon Sep 17 00:00:00 2001
+Message-ID: <c55c85f1c77b30b5c3de7238b65c08f3e3a69cc7.1702299333.git.agx@sigxcpu.org>
+From: =?UTF-8?q?Guido=20G=C3=BCnther?= <agx@sigxcpu.org>
+Date: Mon, 11 Dec 2023 13:10:13 +0100
+Subject: [PATCH] layer-surface: Use float for geometry
+
+This avoids losing precision on large scale factors
+---
+ include/wlr/types/wlr_layer_shell_v1.h | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/include/wlr/types/wlr_layer_shell_v1.h b/include/wlr/types/wlr_layer_shell_v1.h
+index df2107c..9f62a32 100644
+--- a/include/wlr/types/wlr_layer_shell_v1.h
++++ b/include/wlr/types/wlr_layer_shell_v1.h
+@@ -55,16 +55,16 @@ struct wlr_layer_surface_v1_state {
+ 	uint32_t committed; // enum wlr_layer_surface_v1_state_field
+ 
+ 	uint32_t anchor;
+-	int32_t exclusive_zone;
++	float exclusive_zone;
+ 	struct {
+-		int32_t top, right, bottom, left;
++		float top, right, bottom, left;
+ 	} margin;
+ 	enum zwlr_layer_surface_v1_keyboard_interactivity keyboard_interactive;
+-	uint32_t desired_width, desired_height;
++	float desired_width, desired_height;
+ 	enum zwlr_layer_shell_v1_layer layer;
+ 
+ 	uint32_t configure_serial;
+-	uint32_t actual_width, actual_height;
++	float actual_width, actual_height;
+ };
+ 
+ struct wlr_layer_surface_v1_configure {
+-- 
+2.42.0
+
