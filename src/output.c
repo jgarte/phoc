@@ -120,7 +120,7 @@ phoc_output_frame_callback_info_free (PhocOutputFrameCallbackInfo *cb_info)
 static bool
 get_surface_box (PhocOutputSurfaceIteratorData *data,
                  struct wlr_surface *surface, int sx, int sy,
-                 struct wlr_box *surface_box)
+                 struct wlr_fbox *surface_box)
 {
   PhocOutput *self = data->output;
 
@@ -134,8 +134,15 @@ get_surface_box (PhocOutputSurfaceIteratorData *data,
     .height = surface->current.height,
   };
 
-  if (surface_box != NULL)
-    *surface_box = box;
+  if (surface_box != NULL) {
+    /* Keep fractional coordinates */
+    *surface_box = (struct wlr_fbox){
+      .x = data->ox + sx,
+      .y = data->oy + sy,
+      .width = surface->current.width,
+      .height = surface->current.height,
+    };
+  }
 
   struct wlr_box output_box = {0};
   wlr_output_effective_resolution (self->wlr_output, &output_box.width, &output_box.height);
@@ -347,7 +354,7 @@ phoc_output_set_gamma_lut (PhocOutput *self, struct wlr_output_state *pending)
 static void
 surface_send_frame_done_iterator (PhocOutput         *output,
                                   struct wlr_surface *surface,
-                                  struct wlr_box     *box,
+                                  struct wlr_fbox    *box,
                                   float               scale,
                                   void               *data)
 {
@@ -360,7 +367,7 @@ surface_send_frame_done_iterator (PhocOutput         *output,
 static void
 count_surface_iterator (PhocOutput         *output,
                         struct wlr_surface *surface,
-                        struct wlr_box     *box,
+                        struct wlr_fbox    *box,
                         float               scale,
                         void               *data)
 {
@@ -593,7 +600,7 @@ phoc_output_handle_needs_frame (struct wl_listener *listener, void *user_data)
 static void
 update_output_scale_iterator (PhocOutput         *self,
                               struct wlr_surface *surface,
-                              struct wlr_box     *box,
+                              struct wlr_fbox    *box,
                               float               scale,
                               void               *user_data)
 
@@ -1000,7 +1007,7 @@ phoc_output_for_each_surface_iterator (struct wlr_surface *surface,
 {
   PhocOutputSurfaceIteratorData *data = _data;
 
-  struct wlr_box box;
+  struct wlr_fbox box;
   bool intersects = get_surface_box (data, surface, sx, sy, &box);
 
   if (!intersects) {
@@ -1388,12 +1395,17 @@ phoc_view_accept_damage (PhocOutput *self, PhocView  *view)
 }
 
 static void
-damage_surface_iterator (PhocOutput *self, struct wlr_surface *surface, struct wlr_box *_box,
-                         float scale, void *data)
+damage_surface_iterator (PhocOutput *self, struct wlr_surface *surface, struct
+                         wlr_fbox *_box, float scale, void *data)
 {
   bool *whole = data;
 
-  struct wlr_box box = *_box;
+  struct wlr_box box = {
+    .x = _box->x,
+    .y = _box->y,
+    .width = _box->width,
+    .height = _box->height,
+  };
 
   phoc_utils_scale_box (&box, scale);
   phoc_utils_scale_box (&box, self->wlr_output->scale);

@@ -75,7 +75,7 @@ struct _PhocDraggableLayerSurface {
     PhocAnimDir anim_dir;
     enum zphoc_draggable_layer_surface_v1_drag_end_state last_state;
   } drag;
-  struct wlr_box geo;
+  struct wlr_fbox geo;
 
   struct wl_listener surface_handle_commit;
   struct wl_listener layer_surface_handle_destroy;
@@ -472,7 +472,7 @@ surface_handle_commit (struct wl_listener *listener, void *data)
   if (memcmp (&drag_surface->geo, &layer_surface->geo, sizeof (drag_surface->geo)) == 0)
     return;
 
-  g_debug ("Geometry changed %d,%d %dx%d",
+  g_debug ("Geometry changed %f,%f %fx%f",
            layer_surface->geo.x, layer_surface->geo.y,
            layer_surface->geo.width, layer_surface->geo.height);
   drag_surface->geo = layer_surface->geo;
@@ -960,8 +960,8 @@ accept_drag (PhocDraggableLayerSurface *drag_surface,
   struct wlr_layer_surface_v1 *wlr_layer_surface = drag_surface->layer_surface->layer_surface;
   struct wlr_output *wlr_output = wlr_layer_surface->output;
   PhocOutput *output;
-  int32_t *target;
-  int32_t margin = 0;
+  float *target;
+  float margin = 0;
 
   output = PHOC_OUTPUT (wlr_output->data);
   g_assert (PHOC_IS_OUTPUT (output));
@@ -988,7 +988,7 @@ accept_drag (PhocDraggableLayerSurface *drag_surface,
     break;
   }
 
-  g_debug ("%s: %f,%f, margin %d", __func__, off_x, off_y, margin);
+  g_debug ("%s: %f,%f, margin %f", __func__, off_x, off_y, margin);
 
   if (margin >= drag_surface->current.unfolded)
     margin = drag_surface->current.unfolded;
@@ -1025,26 +1025,26 @@ phoc_draggable_layer_surface_drag_start (PhocDraggableLayerSurface *drag_surface
   double sx = lx - drag_surface->geo.x - output_box.x;
   double sy = ly - drag_surface->geo.y - output_box.y;
   bool is_handle = false;
-  int32_t start_margin;
+  float start_margin;
 
   if (drag_surface->current.drag_mode == ZPHOC_DRAGGABLE_LAYER_SURFACE_V1_DRAG_MODE_NONE)
     return PHOC_DRAGGABLE_SURFACE_STATE_REJECTED;
 
   switch (wlr_layer_surface->current.anchor) {
   case PHOC_LAYER_SHELL_EFFECT_DRAG_FROM_TOP:
-    start_margin = (int32_t)wlr_layer_surface->current.margin.top;
+    start_margin = wlr_layer_surface->current.margin.top;
     is_handle = sy > drag_surface->current.drag_handle;
     break;
   case PHOC_LAYER_SHELL_EFFECT_DRAG_FROM_BOTTOM:
-    start_margin = (int32_t)wlr_layer_surface->current.margin.bottom;
+    start_margin = wlr_layer_surface->current.margin.bottom;
     is_handle = sy < drag_surface->current.drag_handle;
     break;
   case PHOC_LAYER_SHELL_EFFECT_DRAG_FROM_LEFT:
-    start_margin = (int32_t)wlr_layer_surface->current.margin.left;
+    start_margin = wlr_layer_surface->current.margin.left;
     is_handle = sx > drag_surface->current.drag_handle;
     break;
   case PHOC_LAYER_SHELL_EFFECT_DRAG_FROM_RIGHT:
-    start_margin = (int32_t)wlr_layer_surface->current.margin.right;
+    start_margin = wlr_layer_surface->current.margin.right;
     is_handle = sx < drag_surface->current.drag_handle;
     break;
   default:
@@ -1175,7 +1175,7 @@ phoc_draggable_layer_surface_drag_update (PhocDraggableLayerSurface *drag_surfac
 static gboolean
 hit_threshold (PhocDraggableLayerSurface *drag_surface)
 {
-  int distance, start;
+  float distance, start;
   int max_distance = ABS (drag_surface->current.folded - drag_surface->current.unfolded);
   float threshold = max_distance * drag_surface->current.threshold;
   struct wlr_layer_surface_v1 *wlr_layer_surface = drag_surface->layer_surface->layer_surface;
@@ -1193,16 +1193,16 @@ hit_threshold (PhocDraggableLayerSurface *drag_surface)
 
   switch (wlr_layer_surface->current.anchor) {
   case PHOC_LAYER_SHELL_EFFECT_DRAG_FROM_TOP:
-    distance = (int32_t)wlr_layer_surface->current.margin.top - start;
+    distance = wlr_layer_surface->current.margin.top - start;
     break;
   case PHOC_LAYER_SHELL_EFFECT_DRAG_FROM_BOTTOM:
-    distance = (int32_t)wlr_layer_surface->current.margin.bottom - start;
+    distance = wlr_layer_surface->current.margin.bottom - start;
     break;
   case PHOC_LAYER_SHELL_EFFECT_DRAG_FROM_LEFT:
-    distance = (int32_t)wlr_layer_surface->current.margin.left - start;
+    distance = wlr_layer_surface->current.margin.left - start;
     break;
   case PHOC_LAYER_SHELL_EFFECT_DRAG_FROM_RIGHT:
-    distance = (int32_t)wlr_layer_surface->current.margin.right - start;
+    distance = wlr_layer_surface->current.margin.right - start;
     break;
   default:
     g_assert_not_reached ();

@@ -41,7 +41,7 @@ struct _PhocLayerSurface {
   struct wl_listener new_subsurface;
   struct wl_list subsurfaces; // phoc_layer_subsurface::link
 
-  struct wlr_box geo;
+  struct wlr_fbox geo;
   enum zwlr_layer_shell_v1_layer layer;
   float alpha;
   bool mapped;
