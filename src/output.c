@@ -1503,6 +1503,17 @@ phoc_output_damage_whole_drag_icon (PhocOutput *self, PhocDragIcon *icon)
                                         damage_surface_iterator, &whole);
 }
 
+/**
+ * phoc_output_damage_whole_local_surface:
+ * @self: The output
+ * @surface: The surface
+ * @ox: x coordinate of the upper left corner of the area to damage
+ * @ox: y coordinate of the upper left corner of the area to damage
+ *
+ * Marks the whole surface area at `ox`,`oy` as damaged. This is
+ * independent from any surface damage the client might have submitted
+ * (or not) for the given surface.
+ */
 void
 phoc_output_damage_whole_local_surface (PhocOutput         *self,
                                         struct wlr_surface *surface,
@@ -1511,18 +1522,26 @@ phoc_output_damage_whole_local_surface (PhocOutput         *self,
 {
   bool whole = true;
 
-  phoc_output_surface_for_each_surface (self, surface, ox, oy,
-                                        damage_surface_iterator, &whole);
+  phoc_output_surface_for_each_surface (self, surface, ox, oy, damage_surface_iterator, &whole);
 }
 
+/**
+ * phoc_output_damage_from_local_surface:
+ * @self: The output
+ * @surface: The surface
+ * @ox: x coordinate of the upper left corner of the area to damage
+ * @ox: y coordinate of the upper left corner of the area to damage
+ *
+ * Damages the surface area at `ox`,`oy` based on the surface damage
+ * the client submitted for this `surface`.
+ */
 void
 phoc_output_damage_from_local_surface (PhocOutput *self, struct wlr_surface
                                        *surface, double ox, double oy)
 {
   bool whole = false;
 
-  phoc_output_surface_for_each_surface (self, surface, ox, oy,
-                                        damage_surface_iterator, &whole);
+  phoc_output_surface_for_each_surface (self, surface, ox, oy, damage_surface_iterator, &whole);
 }
 
 
