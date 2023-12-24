@@ -75,7 +75,7 @@ struct _PhocDraggableLayerSurface {
     PhocAnimDir anim_dir;
     enum zphoc_draggable_layer_surface_v1_drag_end_state last_state;
   } drag;
-  struct wlr_box geo;
+  struct wlr_box geo; /* Relative to the output the surface is on */
 
   struct wl_listener surface_handle_commit;
   struct wl_listener layer_surface_handle_destroy;
@@ -849,10 +849,12 @@ on_output_frame_callback (PhocAnimatable *animatable, guint64 last_frame, gpoint
     zphoc_draggable_layer_surface_v1_send_dragged (drag_surface->resource, (int32_t)margin);
   }
 
+  phoc_output_damage_whole_local_surface(output, wlr_layer_surface->surface,
+                                         drag_surface->geo.x,
+                                         drag_surface->geo.y);
+
   apply_margin (drag_surface, margin);
   phoc_layer_shell_arrange (output);
-  /* FIXME: way too much damage */
-  phoc_output_damage_whole (output);
 
   return done ? G_SOURCE_REMOVE : G_SOURCE_CONTINUE;
 }
@@ -998,11 +1000,12 @@ accept_drag (PhocDraggableLayerSurface *drag_surface,
   wlr_layer_surface->pending.margin.right = wlr_layer_surface->current.margin.right;
   wlr_layer_surface->pending.exclusive_zone = wlr_layer_surface->current.exclusive_zone;
 
+  phoc_output_damage_whole_local_surface (output, wlr_layer_surface->surface,
+                                          drag_surface->geo.x,
+                                          drag_surface->geo.y);
+
   zphoc_draggable_layer_surface_v1_send_dragged (drag_surface->resource, margin);
   phoc_layer_shell_arrange (output);
-
-  /* FIXME: way too much damage */
-  phoc_output_damage_whole (output);
 
   apply_state (drag_surface, PHOC_DRAGGABLE_SURFACE_STATE_DRAGGING);
 }
