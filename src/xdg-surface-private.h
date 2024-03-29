@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "xdg-surface.h"
+
 #include <glib-object.h>
 
 #include <wlr/types/wlr_xdg_shell.h>

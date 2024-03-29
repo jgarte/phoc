@@ -178,6 +178,30 @@ keyboard_execute_compositor_binding(PhocKeyboard *self,
     phoc_seat_end_compositor_grab(seat);
   }
 
+  if (keysym == XKB_KEY_F1) {
+    PhocSeat *seat = phoc_input_device_get_seat (PHOC_INPUT_DEVICE (self));
+    PhocView *view = phoc_seat_get_focus_view (seat);
+
+    if (phoc_view_is_tiled (view) && phoc_view_get_tile_direction (view) == PHOC_VIEW_TILE_LEFT)
+      phoc_view_restore (view);
+    else
+      phoc_view_tile (view, PHOC_VIEW_TILE_LEFT, NULL);
+
+    return true;
+  }
+
+  if (keysym == XKB_KEY_F2) {
+    PhocSeat *seat = phoc_input_device_get_seat (PHOC_INPUT_DEVICE (self));
+    PhocView *view = phoc_seat_get_focus_view (seat);
+
+    if (phoc_view_is_tiled (view) && phoc_view_get_tile_direction (view) == PHOC_VIEW_TILE_RIGHT)
+      phoc_view_restore (view);
+    else
+      phoc_view_tile (view, PHOC_VIEW_TILE_RIGHT, NULL);
+
+    return true;
+  }
+
   return false;
 }
 
