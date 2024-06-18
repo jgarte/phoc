@@ -126,10 +126,14 @@ arrange_layer (PhocOutput                     *output,
                bool                            exclusive)
 {
   PhocLayerSurface *layer_surface;
-  struct wlr_box full_area = { 0 };
+  struct wlr_fbox full_area = { 0 };
+  int w, h;
 
   g_assert (PHOC_IS_OUTPUT (output));
-  wlr_output_effective_resolution (output->wlr_output, &full_area.width, &full_area.height);
+  wlr_output_effective_resolution (output->wlr_output, &w, &h);
+  full_area.width = w;
+  full_area.height = h;
+
   wl_list_for_each_reverse (layer_surface, &output->layer_surfaces, link) {
     struct wlr_layer_surface_v1 *wlr_layer_surface = layer_surface->layer_surface;
     struct wlr_layer_surface_v1_state *state = &wlr_layer_surface->current;
@@ -140,13 +144,17 @@ arrange_layer (PhocOutput                     *output,
     if (exclusive != (state->exclusive_zone > 0))
       continue;
 
-    struct wlr_box bounds;
+    struct wlr_fbox bounds;
     if (state->exclusive_zone == -1)
       bounds = full_area;
-    else
-      bounds = *usable_area;
+    else {
+      bounds = (struct wlr_fbox) { .x = usable_area->x,
+        .y = usable_area->y,
+        .width = usable_area->width,
+        .height = usable_area->height };
+    }
 
-    struct wlr_box box = {
+    struct wlr_fbox box = {
       .width = state->desired_width,
       .height = state->desired_height
     };
@@ -194,7 +202,7 @@ arrange_layer (PhocOutput                     *output,
       box.y -= state->margin.bottom;
     }
     if (box.width < 0 || box.height < 0) {
-      g_warning_once ("Layer surface '%s' has negative bounds %dx%d - ignoring",
+      g_warning_once ("Layer surface '%s' has negative bounds %fx%f - ignoring",
                       layer_surface->layer_surface->namespace ?: "<unknown>",
                       box.width, box.height);
       /* The layer surface never gets configured, hence the client sees a protocol error */
@@ -202,7 +210,7 @@ arrange_layer (PhocOutput                     *output,
     }
 
     // Apply
-    struct wlr_box old_geo = layer_surface->geo;
+    struct wlr_fbox old_geo = layer_surface->geo;
     layer_surface->geo = box;
     if (wlr_layer_surface->surface->mapped) {
       apply_exclusive (usable_area, state->anchor, state->exclusive_zone,
@@ -290,7 +298,7 @@ phoc_layer_shell_arrange (PhocOutput *output)
     PhocLayerSurface *layer_surface;
     g_message ("Dumping layers:");
     wl_list_for_each (layer_surface, &output->layer_surfaces, link) {
-      g_message ("layer-surface: %-20s, l: %d, m: %d, cm: %4d,%4d,%4d,%4d, e: %4d",
+      g_message ("layer-surface: %-20s, l: %d, m: %d, cm: %4f,%4f,%4f,%4f, e: %4f",
                  layer_surface->layer_surface->namespace,
                  layer_surface->layer,
                  layer_surface->mapped,
@@ -374,7 +382,7 @@ handle_surface_commit (struct wl_listener *listener, void *data)
   struct wlr_output *wlr_output = wlr_layer_surface->output;
   if (wlr_output != NULL) {
     PhocOutput *output = PHOC_OUTPUT (wlr_output->data);
-    struct wlr_box old_geo = layer_surface->geo;
+    struct wlr_fbox old_geo = layer_surface->geo;
 
     bool layer_changed = false;
     if (wlr_layer_surface->current.committed != 0) {
@@ -399,7 +407,7 @@ handle_surface_commit (struct wl_listener *listener, void *data)
     }
 
     bool geo_changed =
-      memcmp (&old_geo, &layer_surface->geo, sizeof (struct wlr_box)) != 0;
+      memcmp (&old_geo, &layer_surface->geo, sizeof (struct wlr_fbox)) != 0;
     if (geo_changed || layer_changed) {
       phoc_output_damage_whole_surface (output,
                                         wlr_layer_surface->surface,
@@ -864,7 +872,7 @@ phoc_handle_layer_shell_surface (struct wl_listener *listener, void *data)
   PhocDesktop *desktop = wl_container_of (listener, desktop, layer_shell_surface);
 
   g_debug ("new layer surface: namespace %s layer %d anchor %d "
-           "size %dx%d margin %d,%d,%d,%d",
+           "size %fx%f margin %f,%f,%f,%f",
            wlr_layer_surface->namespace, wlr_layer_surface->pending.layer,
            wlr_layer_surface->pending.anchor,
            wlr_layer_surface->pending.desired_width,

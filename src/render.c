@@ -219,9 +219,19 @@ collect_touch_points (PhocOutput *output, struct wlr_surface *surface, struct wl
 
 
 static void
+phoc_utils_scale_fbox (struct wlr_fbox *box, float scale)
+{
+  box->width = box->width * scale;
+  box->height = box->height * scale;
+  box->x = box->x * scale;
+  box->y = box->y * scale;
+}
+
+
+static void
 render_surface_iterator (PhocOutput         *output,
                          struct wlr_surface *surface,
-                         struct wlr_box     *box,
+                         struct wlr_fbox    *box,
                          float               scale,
                          void               *data)
 {
@@ -236,21 +246,35 @@ render_surface_iterator (PhocOutput         *output,
   struct wlr_fbox src_box;
   wlr_surface_get_buffer_source_box (surface, &src_box);
 
-  struct wlr_box dst_box = *box;
-  struct wlr_box clip_box = *box;
+  /* Preserve fractional coordinates… */
+  struct wlr_fbox dst_box = *box;
+  struct wlr_fbox clip_box = *box;
+  phoc_utils_scale_fbox (&dst_box, scale);
+  phoc_utils_scale_fbox (&dst_box, wlr_output->scale);
+  phoc_utils_scale_fbox (&clip_box, scale);
+  phoc_utils_scale_fbox (&clip_box, wlr_output->scale);
 
-  phoc_utils_scale_box (&dst_box, scale);
-  phoc_utils_scale_box (&dst_box, wlr_output->scale);
-  phoc_utils_scale_box (&clip_box, scale);
-  phoc_utils_scale_box (&clip_box, wlr_output->scale);
+  /* …and turn to int after scaling up */
+  struct wlr_box dbox = {
+    .x = dst_box.x,
+    .y = dst_box.y,
+    .width = dst_box.width,
+    .height = dst_box.height,
+  };
+  struct wlr_box cbox = {
+    .x = clip_box.x,
+    .y = clip_box.y,
+    .width = clip_box.width,
+    .height = clip_box.height,
+  };
 
-  render_texture (output, texture, &src_box, &dst_box, &clip_box, surface->current.transform, alpha, ctx);
+  render_texture (output, texture, &src_box, &dbox, &cbox, surface->current.transform, alpha, ctx);
 
   wlr_presentation_surface_scanned_out_on_output (output->desktop->presentation,
                                                   surface,
                                                   wlr_output);
 
-  collect_touch_points(output, surface, dst_box, scale);
+  collect_touch_points(output, surface, dbox, scale);
 }
 
 
