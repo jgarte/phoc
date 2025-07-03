@@ -26,3 +26,9 @@ executable(
   sources: ['idle.c', client_protos_headers, protos_sources],
   dependencies: [glib, wayland_client],
 )
+
+executable(
+  'toplevel-addons',
+  sources: ['toplevel-addons.c', client_protos_headers, protos_sources],
+  dependencies: [glib, wayland_client],
+)
