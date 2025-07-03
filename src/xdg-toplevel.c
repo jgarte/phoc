@@ -53,6 +53,7 @@ typedef struct _PhocXdgToplevel {
   struct wl_listener         new_popup;
   struct wl_listener         map;
   struct wl_listener         unmap;
+  struct wl_listener         ping_timeout;
   struct wl_listener         request_move;
   struct wl_listener         request_resize;
   struct wl_listener         request_maximize;
@@ -380,6 +381,16 @@ phoc_xdg_toplevel_set_capabilities (PhocXdgToplevel                        *self
 
 
 static void
+ping (PhocView *view)
+{
+  PhocXdgToplevel *self = PHOC_XDG_TOPLEVEL (view);
+
+  g_debug ("Pinging %s - %s", self->xdg_toplevel->title, self->xdg_toplevel->app_id);
+  wlr_xdg_surface_ping (self->xdg_toplevel->base);
+}
+
+
+static void
 handle_surface_commit (struct wl_listener *listener, void *data)
 {
   PhocXdgToplevel *self = wl_container_of (listener, self, surface_commit);
@@ -612,6 +623,16 @@ handle_new_popup (struct wl_listener *listener, void *data)
 
 
 static void
+handle_ping_timeout (struct wl_listener *listener, void *data)
+{
+  PhocXdgToplevel *self = wl_container_of (listener, self, ping_timeout);
+
+  g_debug ("%s - %s is not responding", self->xdg_toplevel->title, self->xdg_toplevel->app_id);
+  phoc_view_notify_unresponsive (PHOC_VIEW (self));
+}
+
+
+static void
 phoc_xdg_toplevel_constructed (GObject *object)
 {
   PhocXdgToplevel *self = PHOC_XDG_TOPLEVEL (object);
@@ -636,6 +657,9 @@ phoc_xdg_toplevel_constructed (GObject *object)
 
   self->new_popup.notify = handle_new_popup;
   wl_signal_add (&self->xdg_toplevel->base->events.new_popup, &self->new_popup);
+
+  self->ping_timeout.notify = handle_ping_timeout;
+  wl_signal_add (&self->xdg_toplevel->base->events.ping_timeout, &self->ping_timeout);
 
   /* Register wlr_xdg_toplevel handlers */
   self->request_move.notify = handle_request_move;
@@ -680,6 +704,7 @@ phoc_xdg_toplevel_finalize (GObject *object)
   wl_list_remove (&self->set_title.link);
   wl_list_remove (&self->set_app_id.link);
   wl_list_remove (&self->set_parent.link);
+  wl_list_remove (&self->ping_timeout.link);
   self->xdg_toplevel->base->data = NULL;
 
   G_OBJECT_CLASS (phoc_xdg_toplevel_parent_class)->finalize (object);
@@ -710,6 +735,7 @@ phoc_xdg_toplevel_class_init (PhocXdgToplevelClass *klass)
   view_class->get_geometry = get_geometry;
   view_class->get_wlr_surface_at = get_wlr_surface_at;
   view_class->get_pid = get_pid;
+  view_class->ping = ping;
 
   /**
    * PhocXdgToplevel:wlr-xdg-toplevel:
