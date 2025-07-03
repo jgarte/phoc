@@ -217,5 +217,6 @@ gboolean              phoc_view_get_tiled_box (PhocView             *self,
 void                  phoc_view_add_bling (PhocView *self, PhocBling *bling);
 void                  phoc_view_remove_bling (PhocView *self, PhocBling *bling);
 GSList               *phoc_view_get_blings (PhocView *self);
+void                  phoc_view_notify_unresponsive (PhocView *self);
 
 G_END_DECLS
