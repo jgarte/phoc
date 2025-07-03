@@ -28,6 +28,7 @@ License: LGPL-2.1-or-later
 Files:
  protocols/phoc-device-state-unstable-v1.xml
  protocols/phoc-layer-shell-effects-unstable-v1.xml
+ protocols/phoc-toplevel-addons.xml
  protocols/phosh-private.xml
 Copyright: See individual files
 License: MIT
