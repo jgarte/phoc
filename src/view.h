@@ -106,6 +106,7 @@ struct _PhocView {
  *     The implementation is optional.
  * @get_alpha: Get the view's alpha value.
  * @ping: Check if a view is responsive (i.e. not frozen or stuck).
+ * @force_close: Force close a view.
  */
 typedef struct _PhocViewClass
 {
@@ -129,6 +130,7 @@ typedef struct _PhocViewClass
   pid_t (*get_pid)           (PhocView *self);
   float (*get_alpha)         (PhocView *self);
   void (*ping)               (PhocView *self);
+  void (*force_close)        (PhocView *self);
 } PhocViewClass;
 
 
@@ -178,6 +180,7 @@ void                  phoc_view_set_fullscreen (PhocView   *view,
                                                 bool        fullscreen,
                                                 PhocOutput *output);
 void                  phoc_view_close (PhocView *self);
+void                  phoc_view_force_close (PhocView *self);
 void                  phoc_view_set_app_id (PhocView *self, const char *app_id);
 const char           *phoc_view_get_app_id (PhocView *self);
 void                  phoc_view_for_each_surface (PhocView                   *self,
