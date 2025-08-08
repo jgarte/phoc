@@ -201,6 +201,15 @@ _close (PhocView *view)
   wlr_xwayland_surface_close (xwayland_surface);
 }
 
+
+static void
+force_close (PhocView *view)
+{
+  // TODO
+  _close (view);
+}
+
+
 static bool
 want_scaling (PhocView *view)
 {
@@ -660,6 +669,7 @@ phoc_xwayland_surface_class_init (PhocXWaylandSurfaceClass *klass)
   view_class->set_fullscreen = set_fullscreen;
   view_class->set_maximized = set_maximized;
   view_class->close = _close;
+  view_class->force_close = force_close;
   view_class->get_pid = get_pid;
   view_class->get_alpha = get_alpha;
   view_class->ping = ping;
