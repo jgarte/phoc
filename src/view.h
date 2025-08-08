@@ -105,6 +105,7 @@ struct _PhocView {
  * @get_wlr_surface_at: Get the wlr_surface at the give coordinates.
  *     The implementation is optional.
  * @get_alpha: Get the view's alpha value.
+ * @ping: Check if a view is responsive (i.e. not frozen or stuck).
  */
 typedef struct _PhocViewClass
 {
@@ -127,6 +128,7 @@ typedef struct _PhocViewClass
        (*get_wlr_surface_at) (PhocView *self, double sx, double sy, double *sub_x, double *sub_y);
   pid_t (*get_pid)           (PhocView *self);
   float (*get_alpha)         (PhocView *self);
+  void (*ping)               (PhocView *self);
 } PhocViewClass;
 
 

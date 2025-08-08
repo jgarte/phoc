@@ -626,8 +626,12 @@ phoc_view_activate (PhocView *self, bool activate)
   if (!desktop->maximize)
     phoc_view_appear_activated (self, activate);
 
-  if (priv->toplevel_handle)
+  if (priv->toplevel_handle) {
     wlr_foreign_toplevel_handle_v1_set_activated (priv->toplevel_handle, activate);
+
+    if (activate)
+      PHOC_VIEW_GET_CLASS (self)->ping (self);
+  }
 
   if (activate && phoc_view_is_fullscreen (self))
     phoc_output_force_shell_reveal (priv->fullscreen_output, false);
@@ -1835,6 +1839,13 @@ phoc_view_set_close_default (PhocView *self)
   g_assert_not_reached ();
 }
 
+G_NORETURN
+static void
+phoc_view_ping_default (PhocView *self)
+{
+  g_assert_not_reached ();
+}
+
 
 static void
 phoc_view_class_init (PhocViewClass *klass)
@@ -1862,6 +1873,7 @@ phoc_view_class_init (PhocViewClass *klass)
   view_class->set_fullscreen = phoc_view_set_fullscreen_default;
   view_class->set_maximized = phoc_view_set_maximized_default;
   view_class->close = phoc_view_set_close_default;
+  view_class->ping = phoc_view_ping_default;
 
   /**
    * PhocView:scale-to-fit:
