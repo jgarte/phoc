@@ -305,6 +305,18 @@ _close (PhocView *view)
   send_frame_done_if_not_visible (PHOC_XDG_TOPLEVEL (view));
 }
 
+
+static void
+force_close (PhocView *view)
+{
+  struct wlr_xdg_toplevel *xdg_toplevel = PHOC_XDG_TOPLEVEL (view)->xdg_toplevel;
+
+  wl_resource_post_error (xdg_toplevel->resource,
+                          WL_DISPLAY_ERROR_NO_MEMORY,
+                          "Unresponsive to ping");
+}
+
+
 static void
 for_each_surface (PhocView                    *view,
                   wlr_surface_iterator_func_t  iterator,
@@ -731,6 +743,7 @@ phoc_xdg_toplevel_class_init (PhocXdgToplevelClass *klass)
   view_class->set_tiled = set_tiled;
   view_class->set_suspended = set_suspended;
   view_class->close = _close;
+  view_class->force_close = force_close;
   view_class->for_each_surface = for_each_surface;
   view_class->get_geometry = get_geometry;
   view_class->get_wlr_surface_at = get_wlr_surface_at;
