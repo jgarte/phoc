@@ -4,6 +4,7 @@
 #include "gtk-shell.h"
 #include "layer-shell-effects.h"
 #include "phosh-private.h"
+#include "toplevel-addons.h"
 #include "view.h"
 #include "workspace-manager.h"
 #include "xwayland-surface.h"
@@ -168,6 +169,7 @@ GSList *                phoc_desktop_get_layer_surface_stacks    (PhocDesktop *s
 
 PhocGtkShell *          phoc_desktop_get_gtk_shell               (PhocDesktop *self);
 PhocPhoshPrivate *      phoc_desktop_get_phosh_private           (PhocDesktop *self);
+PhocToplevelAddons *    phoc_desktop_get_toplevel_addons         (PhocDesktop *self);
 
 void                    phoc_desktop_notify_activity             (PhocDesktop *self,
                                                                   PhocSeat    *seat);

@@ -16,6 +16,7 @@ wayland_protocols = [
   ['gtk-shell.xml'],
   ['phoc-device-state-unstable-v1.xml'],
   ['phoc-layer-shell-effects-unstable-v1.xml'],
+  ['phoc-toplevel-addons.xml'],
   ['phosh-private.xml'],
   ['wlr-foreign-toplevel-management-unstable-v1.xml'],
   ['wlr-layer-shell-unstable-v1.xml'],

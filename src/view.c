@@ -7,6 +7,7 @@
 #endif
 #include <stdlib.h>
 #include <string.h>
+#include <phoc-toplevel-addons-protocol.h>
 #include <wlr/types/wlr_subcompositor.h>
 #include <wlr/types/wlr_output_layout.h>
 
@@ -625,8 +626,12 @@ phoc_view_activate (PhocView *self, bool activate)
   if (!desktop->maximize)
     phoc_view_appear_activated (self, activate);
 
-  if (priv->toplevel_handle)
+  if (priv->toplevel_handle) {
     wlr_foreign_toplevel_handle_v1_set_activated (priv->toplevel_handle, activate);
+
+    if (activate)
+      PHOC_VIEW_GET_CLASS (self)->ping (self);
+  }
 
   if (activate && phoc_view_is_fullscreen (self))
     phoc_output_force_shell_reveal (priv->fullscreen_output, false);
@@ -1834,6 +1839,20 @@ phoc_view_set_close_default (PhocView *self)
   g_assert_not_reached ();
 }
 
+G_NORETURN
+static void
+phoc_view_force_close_default (PhocView *self)
+{
+  g_assert_not_reached ();
+}
+
+G_NORETURN
+static void
+phoc_view_ping_default (PhocView *self)
+{
+  g_assert_not_reached ();
+}
+
 
 static void
 phoc_view_class_init (PhocViewClass *klass)
@@ -1861,6 +1880,8 @@ phoc_view_class_init (PhocViewClass *klass)
   view_class->set_fullscreen = phoc_view_set_fullscreen_default;
   view_class->set_maximized = phoc_view_set_maximized_default;
   view_class->close = phoc_view_set_close_default;
+  view_class->force_close = phoc_view_force_close_default;
+  view_class->ping = phoc_view_ping_default;
 
   /**
    * PhocView:scale-to-fit:
@@ -2272,6 +2293,25 @@ phoc_view_close (PhocView *self)
   PHOC_VIEW_GET_CLASS (self)->close (self);
 }
 
+
+void
+phoc_view_force_close (PhocView *self)
+{
+  PhocViewPrivate *priv;
+
+  g_assert (PHOC_IS_VIEW (self));
+  priv = phoc_view_get_instance_private (self);
+
+  if (kill (priv->pid, SIGKILL) == 0)
+    return;
+
+  g_warning ("Failed to forcefully close %s (PID: %d) with SIGKILL: %s",
+             priv->title, priv->pid, strerror (errno));
+
+  PHOC_VIEW_GET_CLASS (self)->force_close (self);
+}
+
+
 struct wlr_surface *
 phoc_view_get_wlr_surface_at (PhocView *self, double sx, double sy, double *sub_x, double *sub_y)
 {
@@ -2480,4 +2520,30 @@ phoc_view_set_visibility (PhocView *self, gboolean visibility)
   priv->visibility = visibility;
 
   phoc_view_set_suspended (self, !visibility);
+}
+
+
+void
+phoc_view_notify_unresponsive (PhocView *self)
+{
+  PhocViewPrivate *priv;
+  PhocDesktop *desktop;
+  PhocToplevelAddons *toplevel_addons;
+  struct wl_array state;
+  uint32_t *val;
+
+  g_assert (PHOC_IS_VIEW (self));
+  priv = phoc_view_get_instance_private (self);
+
+  desktop = phoc_server_get_desktop (phoc_server_get_default ());
+  toplevel_addons = phoc_desktop_get_toplevel_addons (desktop);
+
+  wl_array_init (&state);
+
+  val = wl_array_add (&state, sizeof (*val));
+  *val = PHOC_TOPLEVEL_ADDONS_STATE_UNRESPONSIVE;
+
+  phoc_toplevel_addons_notify_state (toplevel_addons, priv->toplevel_handle, &state);
+
+  wl_array_release (&state);
 }

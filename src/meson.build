@@ -110,6 +110,8 @@ sources = files(
   'switch.h',
   'tablet.c',
   'tablet.h',
+  'toplevel-addons.c',
+  'toplevel-addons.h',
   'touch-point.c',
   'touch-point.h',
   'touch.c',

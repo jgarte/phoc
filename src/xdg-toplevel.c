@@ -7,7 +7,7 @@
  * Author: Guido Günther <agx@sigxcpu.org>
  */
 
-#define G_LOG_DOMAIN "phoc-xdg-surface"
+#define G_LOG_DOMAIN "phoc-xdg-toplevel"
 
 #include "phoc-config.h"
 
@@ -53,6 +53,7 @@ typedef struct _PhocXdgToplevel {
   struct wl_listener         new_popup;
   struct wl_listener         map;
   struct wl_listener         unmap;
+  struct wl_listener         ping_timeout;
   struct wl_listener         request_move;
   struct wl_listener         request_resize;
   struct wl_listener         request_maximize;
@@ -304,6 +305,18 @@ _close (PhocView *view)
   send_frame_done_if_not_visible (PHOC_XDG_TOPLEVEL (view));
 }
 
+
+static void
+force_close (PhocView *view)
+{
+  struct wlr_xdg_toplevel *xdg_toplevel = PHOC_XDG_TOPLEVEL (view)->xdg_toplevel;
+
+  wl_resource_post_error (xdg_toplevel->resource,
+                          WL_DISPLAY_ERROR_NO_MEMORY,
+                          "Unresponsive to ping");
+}
+
+
 static void
 for_each_surface (PhocView                    *view,
                   wlr_surface_iterator_func_t  iterator,
@@ -376,6 +389,16 @@ phoc_xdg_toplevel_set_capabilities (PhocXdgToplevel                        *self
     return;
 
   wlr_xdg_toplevel_set_wm_capabilities (toplevel, caps);
+}
+
+
+static void
+ping (PhocView *view)
+{
+  PhocXdgToplevel *self = PHOC_XDG_TOPLEVEL (view);
+
+  g_debug ("Pinging %s - %s", self->xdg_toplevel->title, self->xdg_toplevel->app_id);
+  wlr_xdg_surface_ping (self->xdg_toplevel->base);
 }
 
 
@@ -612,6 +635,16 @@ handle_new_popup (struct wl_listener *listener, void *data)
 
 
 static void
+handle_ping_timeout (struct wl_listener *listener, void *data)
+{
+  PhocXdgToplevel *self = wl_container_of (listener, self, ping_timeout);
+
+  g_debug ("%s - %s is not responding", self->xdg_toplevel->title, self->xdg_toplevel->app_id);
+  phoc_view_notify_unresponsive (PHOC_VIEW (self));
+}
+
+
+static void
 phoc_xdg_toplevel_constructed (GObject *object)
 {
   PhocXdgToplevel *self = PHOC_XDG_TOPLEVEL (object);
@@ -636,6 +669,9 @@ phoc_xdg_toplevel_constructed (GObject *object)
 
   self->new_popup.notify = handle_new_popup;
   wl_signal_add (&self->xdg_toplevel->base->events.new_popup, &self->new_popup);
+
+  self->ping_timeout.notify = handle_ping_timeout;
+  wl_signal_add (&self->xdg_toplevel->base->events.ping_timeout, &self->ping_timeout);
 
   /* Register wlr_xdg_toplevel handlers */
   self->request_move.notify = handle_request_move;
@@ -680,6 +716,7 @@ phoc_xdg_toplevel_finalize (GObject *object)
   wl_list_remove (&self->set_title.link);
   wl_list_remove (&self->set_app_id.link);
   wl_list_remove (&self->set_parent.link);
+  wl_list_remove (&self->ping_timeout.link);
   self->xdg_toplevel->base->data = NULL;
 
   G_OBJECT_CLASS (phoc_xdg_toplevel_parent_class)->finalize (object);
@@ -706,10 +743,12 @@ phoc_xdg_toplevel_class_init (PhocXdgToplevelClass *klass)
   view_class->set_tiled = set_tiled;
   view_class->set_suspended = set_suspended;
   view_class->close = _close;
+  view_class->force_close = force_close;
   view_class->for_each_surface = for_each_surface;
   view_class->get_geometry = get_geometry;
   view_class->get_wlr_surface_at = get_wlr_surface_at;
   view_class->get_pid = get_pid;
+  view_class->ping = ping;
 
   /**
    * PhocXdgToplevel:wlr-xdg-toplevel:

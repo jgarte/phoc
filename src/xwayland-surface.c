@@ -37,6 +37,7 @@ typedef struct _PhocXWaylandSurface {
   struct wlr_xwayland_surface *xwayland_surface;
 
   struct wl_listener destroy;
+  struct wl_listener ping_timeout;
   struct wl_listener request_configure;
   struct wl_listener request_move;
   struct wl_listener request_resize;
@@ -200,6 +201,15 @@ _close (PhocView *view)
   wlr_xwayland_surface_close (xwayland_surface);
 }
 
+
+static void
+force_close (PhocView *view)
+{
+  // TODO
+  _close (view);
+}
+
+
 static bool
 want_scaling (PhocView *view)
 {
@@ -261,6 +271,16 @@ get_alpha (PhocView *view)
   PhocXWaylandSurface *self = PHOC_XWAYLAND_SURFACE (view);
 
   return self->xwayland_surface->opacity;
+}
+
+
+static void
+ping (PhocView *view)
+{
+  PhocXWaylandSurface *self = PHOC_XWAYLAND_SURFACE (view);
+
+  g_debug ("Pinging %s", self->xwayland_surface->title);
+  wlr_xwayland_surface_ping (self->xwayland_surface);
 }
 
 
@@ -531,6 +551,14 @@ handle_dissociate (struct wl_listener *listener, void *data)
 }
 
 
+static void
+handle_ping_timeout (struct wl_listener *listener, void *data)
+{
+  PhocXWaylandSurface *self = wl_container_of (listener, self, ping_timeout);
+
+  g_debug ("%s is not responding", self->xwayland_surface->title);
+  phoc_view_notify_unresponsive (PHOC_VIEW (self));
+}
 /* }}} */
 
 
@@ -589,6 +617,9 @@ phoc_xwayland_surface_constructed (GObject *object)
   self->set_opacity.notify = handle_set_opacity;
   wl_signal_add (&surface->events.set_opacity, &self->set_opacity);
 
+  self->ping_timeout.notify = handle_ping_timeout;
+  wl_signal_add (&self->xwayland_surface->events.ping_timeout, &self->ping_timeout);
+
   wl_list_init (&self->map.link);
   wl_list_init (&self->unmap.link);
 }
@@ -611,6 +642,7 @@ phoc_xwayland_surface_finalize (GObject *object)
   wl_list_remove(&self->set_class.link);
   wl_list_remove(&self->set_startup_id.link);
   wl_list_remove (&self->set_opacity.link);
+  wl_list_remove (&self->ping_timeout.link);
 
   self->xwayland_surface->data = NULL;
 
@@ -637,8 +669,10 @@ phoc_xwayland_surface_class_init (PhocXWaylandSurfaceClass *klass)
   view_class->set_fullscreen = set_fullscreen;
   view_class->set_maximized = set_maximized;
   view_class->close = _close;
+  view_class->force_close = force_close;
   view_class->get_pid = get_pid;
   view_class->get_alpha = get_alpha;
+  view_class->ping = ping;
 
   /**
    * PhocXWaylandSurface:wlr-xwayland-surface:

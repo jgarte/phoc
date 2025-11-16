@@ -108,6 +108,7 @@ typedef struct _PhocDesktopPrivate {
   /* Protocols without upstreamable implementations */
   PhocPhoshPrivate      *phosh;
   PhocGtkShell          *gtk_shell;
+  PhocToplevelAddons    *toplevel_addons;
 
   /* Protocols that should go upstream */
   PhocLayerShellEffects *layer_shell_effects;
@@ -671,6 +672,7 @@ phoc_desktop_constructed (GObject *object)
 
   priv->gtk_shell = phoc_gtk_shell_create (self, wl_display);
   priv->phosh = phoc_phosh_private_new ();
+  priv->toplevel_addons = phoc_toplevel_addons_new ();
 
   self->xdg_activation_v1 = wlr_xdg_activation_v1_create (wl_display);
   self->xdg_activation_v1_request_activate.notify = phoc_xdg_activation_v1_handle_request_activate;
@@ -1256,6 +1258,26 @@ phoc_desktop_get_phosh_private (PhocDesktop *self)
   priv = phoc_desktop_get_instance_private (self);
 
   return priv->phosh;
+}
+
+/**
+ * phoc_desktop_get_toplevel_addons:
+ * @self: The `PhocDesktop`
+ *
+ * Gets a handler of the phoc_toplevel_addons_unstable_v1 protocol implementation.
+ *
+ * Returns: (transfer none): phoc_toplevel_addons_unstable_v1 implementation handler.
+ */
+PhocToplevelAddons *
+phoc_desktop_get_toplevel_addons (PhocDesktop *self)
+{
+  PhocDesktopPrivate *priv;
+
+  g_assert (PHOC_IS_DESKTOP (self));
+
+  priv = phoc_desktop_get_instance_private (self);
+
+  return priv->toplevel_addons;
 }
 
 void
